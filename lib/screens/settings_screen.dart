@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config/app_theme.dart';
 import '../utils/formatters.dart';
 import '../providers/theme_provider.dart';
+import '../providers/ai_consultation_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/app_lock_provider.dart';
 import '../providers/custom_category_provider.dart';
@@ -39,6 +40,8 @@ import 'financial_calculator_screen.dart';
 import 'badges_screen.dart';
 import 'monthly_recap_screen.dart';
 import 'quick_templates_screen.dart';
+import 'ai_consultation_screen.dart';
+import 'ai_settings_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -246,6 +249,21 @@ class SettingsScreen extends StatelessWidget {
                   );
                 },
               ),
+              const Divider(height: 1, indent: 56),
+              _SettingsTile(
+                icon: Icons.forum_rounded,
+                title: 'Konsultasi AI',
+                subtitle: 'Tanya apa saja soal keuanganmu',
+                trailing: const Icon(Icons.chevron_right_rounded, size: 22),
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AiConsultationScreen(),
+                    ),
+                  );
+                },
+              ),
             ],
           ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.05, end: 0),
 
@@ -374,6 +392,34 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: 'Hapus modul tertentu tanpa merusak setelan',
                 trailing: const Icon(Icons.chevron_right_rounded, size: 22),
                 onTap: () => _showSelectiveResetDialog(context),
+              ),
+            ],
+          ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.05, end: 0),
+
+          const SizedBox(height: 24),
+
+          _SectionHeader(title: 'Konsultasi AI'),
+          const SizedBox(height: 12),
+          _SettingsCard(
+            isDark: isDark,
+            children: [
+              Consumer<AiConsultationProvider>(
+                builder: (context, ai, _) => _SettingsTile(
+                  icon: Icons.key_rounded,
+                  title: 'API Key Google AI Studio',
+                  subtitle: ai.hasApiKey
+                      ? 'Terhubung · ${ai.modelLabel}'
+                      : 'Belum diisi',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 22),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AiSettingsScreen(),
+                      ),
+                    );
+                  },
+                ),
               ),
             ],
           ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.05, end: 0),

@@ -11,6 +11,7 @@ import '../services/cashflow_runway_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/transaction_detail_sheet.dart';
+import 'ai_consultation_screen.dart';
 
 class FinancialAdvisorScreen extends StatefulWidget {
   const FinancialAdvisorScreen({super.key});
@@ -110,6 +111,15 @@ class _FinancialAdvisorScreenState extends State<FinancialAdvisorScreen> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AiConsultationScreen()),
+            ),
+            icon: const Icon(Icons.forum_rounded, size: 20),
+            label: const Text('Tanya lebih lanjut ke Konsultasi AI'),
           ),
           const SizedBox(height: 20),
 

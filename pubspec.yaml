@@ -61,6 +61,7 @@ dependencies:
   lottie: ^3.3.3
   image_picker: ^1.1.2
   google_mlkit_text_recognition: ^0.15.0
+  flutter_secure_storage: ^10.3.4
 
 dev_dependencies:
   flutter_test:

@@ -21,6 +21,7 @@ import 'providers/tag_provider.dart';
 import 'providers/subscription_provider.dart';
 import 'providers/asset_provider.dart';
 import 'providers/template_provider.dart';
+import 'providers/ai_consultation_provider.dart';
 import 'services/notification_service.dart';
 import 'services/google_drive_service.dart';
 import 'services/analytics_service.dart';
@@ -169,6 +170,7 @@ void main() {
             ChangeNotifierProvider.value(value: subscriptionProvider),
             ChangeNotifierProvider.value(value: assetProvider),
             ChangeNotifierProvider.value(value: templateProvider),
+            ChangeNotifierProvider(create: (_) => AiConsultationProvider()..load()),
           ],
           child: MyDuitApp(showOnboarding: !onboardingComplete),
         ),
