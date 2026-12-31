@@ -167,6 +167,35 @@ void main() {
     expect(sent, contains('500000'));
   });
 
+  test('names of people are removed from titles and cannot be searched', () async {
+    final db = _FakeDb();
+    for (final title in [
+      'Bayar Hutang: Budi',
+      'Terima Piutang: Orang Terhapus',
+      'Makan bareng SARI',
+      'Budidaya lele',
+    ]) {
+      db.transactions.add(_FakeDb._tx(title, 1000, DateTime(2027, 1, 5)));
+    }
+    final tools = AiFinanceTools(database: db);
+    Future<Map<String, dynamic>> search([String? keyword]) =>
+        tools.run('cari_transaksi', {
+          'dari_tanggal': '2027-01-01',
+          'sampai_tanggal': '2027-01-31',
+          'kata_kunci': ?keyword,
+        });
+
+    final titles = ((await search())['transaksi'] as List).map((t) => t['judul']);
+    expect(titles, unorderedEquals([
+      'Bayar Hutang',
+      'Terima Piutang',
+      'Makan bareng [nama]',
+      'Budidaya lele',
+    ]));
+    expect((await search('sari'))['jumlah_cocok'], 0);
+    expect((await search('terhapus'))['jumlah_cocok'], 0);
+  });
+
   test('bad arguments return an error the model can read', () async {
     for (final (name, args) in [
       ('ringkasan_bulanan', {'dari_bulan': 'Mei', 'sampai_bulan': '2026-12'}),

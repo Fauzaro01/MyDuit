@@ -9,8 +9,9 @@ import 'database_service.dart';
 /// Read-only functions the AI may call to look things up in the database.
 ///
 /// They read SQLite directly instead of TransactionProvider, which only holds
-/// the month selected on screen. Nothing here writes. People's names on debts,
-/// transaction notes and wallet ids are left out of what is sent.
+/// the month selected on screen. Nothing here writes. Transaction notes and
+/// wallet ids are left out of what is sent, and the names of people on debts are
+/// removed from every piece of text (debt payments put them in the title).
 class AiFinanceTools {
   static const maxMonths = 24;
   static const maxTransactions = 50;
@@ -193,9 +194,10 @@ class AiFinanceTools {
     final matches = all.where((t) {
       if (type != null && t.type != type) return false;
       if (keyword.isEmpty) return true;
-      return t.title.toLowerCase().contains(keyword) ||
+      // Search the cleaned text, so a hidden name can't be confirmed by guessing.
+      return names.clean(t.title).toLowerCase().contains(keyword) ||
           names.category(t).toLowerCase().contains(keyword) ||
-          t.tags.any((tag) => tag.toLowerCase().contains(keyword));
+          t.tags.any((tag) => names.clean(tag).toLowerCase().contains(keyword));
     }).toList();
 
     // The query puts pinned transactions first, so always sort again.
@@ -222,12 +224,12 @@ class AiFinanceTools {
         for (final t in matches.take(limit))
           {
             'tanggal': _dateKey(t.date),
-            'judul': t.title,
+            'judul': names.clean(t.title),
             'jumlah': _num(t.amount),
             'mata_uang': names.currency(t),
             'jenis': _typeName(t.type),
             'kategori': names.category(t),
-            if (t.tags.isNotEmpty) 'tag': t.tags,
+            if (t.tags.isNotEmpty) 'tag': t.tags.map(names.clean).toList(),
           },
       ],
     };
@@ -250,7 +252,9 @@ class AiFinanceTools {
         for (final b in budgets)
           {
             'kategori': b.customCategoryId != null
-                ? names.custom[b.customCategoryId] ?? 'Kategori terhapus'
+                ? names.clean(
+                    names.custom[b.customCategoryId] ?? 'Kategori terhapus',
+                  )
                 : b.category.label,
             'batas': _num(b.monthlyLimit),
             'terpakai': _sum(
@@ -271,11 +275,12 @@ class AiFinanceTools {
   }
 
   Future<Map<String, dynamic>> _position() async {
+    final names = await _Names.load(_db);
     final wallets = await _db.getAllWallets();
     final balances = <Map<String, dynamic>>[];
     for (final w in wallets) {
       balances.add({
-        'nama': w.name,
+        'nama': names.clean(w.name),
         'mata_uang': w.currencyCode,
         'saldo': _num(await _db.getWalletBalance(w.id)),
       });
@@ -289,12 +294,16 @@ class AiFinanceTools {
       'dompet': balances,
       'aset': [
         for (final a in assets)
-          {'nama': a.name, 'jenis': a.type.label, 'nilai': _num(a.amount)},
+          {
+            'nama': names.clean(a.name),
+            'jenis': a.type.label,
+            'nilai': _num(a.amount),
+          },
       ],
       'tujuan_tabungan': [
         for (final g in goals)
           {
-            'nama': g.title,
+            'nama': names.clean(g.title),
             'target': _num(g.targetAmount),
             'terkumpul': _num(g.currentAmount),
             if (g.targetDate != null) 'tenggat': _dateKey(g.targetDate!),
@@ -311,7 +320,7 @@ class AiFinanceTools {
       'langganan_aktif': [
         for (final s in subscriptions.where((s) => s.isActive))
           {
-            'nama': s.name,
+            'nama': names.clean(s.name),
             'jumlah': _num(s.amount),
             'siklus': s.billingCycle.label,
             'biaya_per_bulan': _num(s.monthlyCost),
@@ -376,24 +385,52 @@ class AiFinanceTools {
   }
 }
 
-/// Lookup of category names and wallet currencies for a set of transactions.
+/// Lookup of category names and wallet currencies, plus the names to hide.
 class _Names {
   final Map<String, String> custom;
   final Map<String, String> currencies;
-  const _Names(this.custom, this.currencies);
+  final RegExp? _people;
+  const _Names(this.custom, this.currencies, this._people);
 
   static Future<_Names> load(DatabaseService db) async {
     final List<CustomCategoryModel> categories = await db
         .getAllCustomCategories();
     final List<WalletModel> wallets = await db.getAllWallets();
+    final people =
+        {for (final d in await db.getAllDebts()) d.personName.trim()}
+            .where((name) => name.isNotEmpty)
+            .toList()
+          ..sort((a, b) => b.length.compareTo(a.length)); // Longest name first.
     return _Names(
       {for (final c in categories) c.id: c.name},
       {for (final w in wallets) w.id: w.currencyCode},
+      people.isEmpty
+          ? null
+          : RegExp(
+              '(?<![\\p{L}\\p{N}])(?:${people.map(RegExp.escape).join('|')})(?![\\p{L}\\p{N}])',
+              caseSensitive: false,
+              unicode: true,
+            ),
     );
   }
 
+  // The app titles debt payments "Bayar Hutang: <name>". Matching the prefix
+  // also covers debts that have been deleted since.
+  static final _debtTitle = RegExp(
+    r'(Bayar Hutang|Terima Piutang)\s*:.*',
+    caseSensitive: false,
+    dotAll: true,
+  );
+
+  /// Removes the names of people on debts from user-written text.
+  String clean(String text) {
+    final result = text.replaceAllMapped(_debtTitle, (m) => m[1]!);
+    final people = _people;
+    return people == null ? result : result.replaceAll(people, '[nama]');
+  }
+
   String category(TransactionModel t) =>
-      custom[t.customCategoryId] ?? t.category.label;
+      clean(custom[t.customCategoryId] ?? t.category.label);
 
   String currency(TransactionModel t) => currencies[t.walletId] ?? 'IDR';
 }
